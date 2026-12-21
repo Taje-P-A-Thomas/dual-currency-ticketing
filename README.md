@@ -1,0 +1,72 @@
+# Dual-Currency Ticketing
+
+Sell tickets in JMD and US dollars, scan QR passes at the gate and pay partners out in the currency they want.
+
+**Portfolio pillar:** Ventures & Strategy  
+**More of my work:** [all projects](https://github.com/tret234/Taje_P_A_Thomas_AI_Systems_Portfolio)
+
+
+## The problem
+
+Caribbean promoters sell to locals and visitors in two currencies, then have to work out who gets paid what after fees and conversion.
+
+## What it does
+
+Build events with standard, VIP and mystery tiers, share a public checkout, issue QR passes, check people in at the door and produce payout statements split between partners in JMD and USD.
+
+- Events with standard, VIP and mystery-upgrade tiers
+- Public checkout in JMD or USD, with fees passed on or absorbed
+- QR passes and a gate check-in screen with duplicate detection
+- Refunds, door sales and complimentary tickets
+- Payout statements split between partners in JMD and USD
+
+## Who it's for
+
+Event promoters and venues. Checkout is a simulation and no money moves.
+
+## How it works
+
+Build events with standard, VIP and mystery tiers, share a public checkout, issue QR passes, check people in at the door and produce payout statements split between partners in JMD and USD.
+
+## Built with
+
+| | |
+|---|---|
+| **Languages** | JavaScript (JSX), SQL, CSS |
+| **Tools** | Next.js 15 (App Router), React 19, Server Actions, Route Handlers, Neon Postgres (pg), shared @pillar/core package (sign-in, database, SVG charts), Vercel, QR code generation, two-currency money handling |
+| **Architecture** | Browser → Next.js 15 App Router on Vercel (React Server Components and Server Actions) → tiered checkout, QR passes and payout engine → shared core: cookie sessions with scrypt-hashed passwords → Neon Postgres (own table prefix) |
+
+## Outcome
+
+Faster sales, smooth gate check-in and payouts nobody argues about. Concept app: every company, person and figure in the demo is fictional.
+
+## Run it on your own computer
+
+You need Node.js 20 or newer and a Postgres database (a free Neon one works).
+
+```bash
+npm install
+cp .env.example .env.local    # then put your connection string in it
+npx next dev -p 3109
+```
+
+Open http://localhost:3109 and press **Explore the demo account**. The app creates its own tables on first use and builds the demo account the first time someone opens it.
+
+## Deploy on Vercel + Neon
+
+1. In Neon, create a project, press **Connect**, turn on **Connection pooling** and copy the connection string (the host has `-pooler` in it).
+2. In Vercel, import this repository as a new project. Leave **Root Directory** empty; Next.js is detected automatically.
+3. Add one environment variable, `DATABASE_URL`, with the Neon string, and deploy.
+
+Sign-in uses the database, so no other key is needed. The app's tables have their own prefix, so it can share a database with my other apps.
+
+## Code layout
+
+```
+app/              pages, server actions and API routes (Next.js App Router)
+components/       this app's React components
+lib/              this app's logic and database helpers
+packages/core/    shared core: sign-in, database helper, charts, formatting and styles
+```
+
+`packages/core` is the same small library all ten of my data and venture apps use, copied in so this repo stands alone.

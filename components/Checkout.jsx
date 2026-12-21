@@ -1,0 +1,67 @@
+'use client';
+import { useMemo, useState } from 'react';
+import { F } from '@pillar/core/fmt';
+import { quote, conv, odds } from '@/lib/money';
+
+const when = (d) => new Date(d).toLocaleString('en-JM', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Jamaica' });
+const money = (v, c) => F.m(v, c, c === 'USD' ? 2 : 0);
+
+export default function Checkout({ event: e, tiers, open }) {
+  const [qty, setQty] = useState({}); const [pay, setPay] = useState('JMD');
+  const [buyer, setBuyer] = useState({ name: '', email: '' }); const [ok, setOk] = useState(false);
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const lines = tiers.filter((t) => qty[t.id] > 0).map((t) => ({ ...t, qty: qty[t.id] }));
+  const q = useMemo(() => quote(lines.map((l) => ({ price: l.price, currency: l.currency, qty: l.qty })), pay, e), [lines, pay, e]);
+  const setQ = (t, v) => setQty((s) => ({ ...s, [t.id]: Math.max(0, Math.min(v, t.max_per_order, t.left)) }));
+  const buy = async (ev) => {
+    ev.preventDefault(); setErr(''); setBusy(true);
+    try {
+      const r = await fetch('/api/public/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug: e.slug, items: lines.map((l) => ({ tier_id: l.id, qty: l.qty })), pay_currency: pay, buyer_name: buyer.name, buyer_email: buyer.email, demo_payment: ok }) });
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Checkout failed.');
+      location.href = `/o/${j.ref}`;
+    } catch (x) { setErr(x.message); setBusy(false); }
+  };
+  return (<>
+    <div className="card pub-card pub-hero">
+      <p className="note">{e.venue}{e.city ? `, ${e.city}` : ''}</p>
+      <h1 style={{ margin: '4px 0 6px' }}>{e.name}</h1>
+      <p style={{ margin: 0 }}><b>{when(e.starts_at)}</b></p>
+      {e.description && <p style={{ whiteSpace: 'pre-wrap' }}>{e.description}</p>}
+      {!open && <div className="callout">{e.status === 'draft' ? 'Tickets for this event are not on sale yet.' : new Date(e.ends_at) < new Date() ? 'This event has ended.' : 'Ticket sales for this event are closed.'}</div>}
+    </div>
+    {open && <form className="pub-grid" onSubmit={buy}>
+      <div className="stack" style={{ gap: 12 }}>
+        <div className="row"><b>Choose tickets</b><span className="sp" /><span className="note">Pay in</span><div className="seg">{['JMD', 'USD'].map((c) => <button type="button" key={c} className={pay === c ? 'on' : ''} onClick={() => setPay(c)}>{c}</button>)}</div></div>
+        {tiers.map((t) => (
+          <div key={t.id} className={'card tier-card ' + t.kind}>
+            <div className="row" style={{ alignItems: 'flex-start' }}>
+              <div style={{ flex: 1 }}>
+                <div className="row" style={{ gap: 6 }}><b>{t.name}</b>{t.kind === 'vip' && <span className="tag">VIP</span>}{t.kind === 'mystery' && <span className="tag warn">Mystery</span>}</div>
+                <div className="price">{money(t.price, t.currency)}{t.currency !== pay && <span className="note"> ≈ {money(conv(t.price, t.currency, pay, e.fx), pay)}</span>}</div>
+                {t.perks && <div className="note">{t.perks}</div>}
+                {t.kind === 'mystery' && t.pool.length > 0 && <div className="odds">{odds(t.pool).map((p) => <span key={p.tier_id}>{p.name} <b>{(p.p * 100).toFixed(0)}%</b></span>)}</div>}
+              </div>
+              {t.left > 0 ? <div className="qty"><button type="button" className="btn sm ghost" onClick={() => setQ(t, (qty[t.id] || 0) - 1)} aria-label={`One fewer ${t.name}`}>−</button><span>{qty[t.id] || 0}</span><button type="button" className="btn sm ghost" onClick={() => setQ(t, (qty[t.id] || 0) + 1)} aria-label={`One more ${t.name}`}>+</button></div> : <span className="tag bad">Sold out</span>}
+            </div>
+            {t.left > 0 && t.left <= 20 && <div className="note" style={{ color: '#b45309' }}>Only {t.left} left</div>}
+          </div>
+        ))}
+      </div>
+      <div className="card pub-card summary">
+        <b>Your order</b>
+        {lines.length ? lines.map((l) => <div key={l.id} className="row"><span>{l.qty} × {l.name}</span><span className="sp" /><span>{money(conv(l.price, l.currency, pay, e.fx) * l.qty, pay)}</span></div>) : <p className="note">No tickets chosen yet.</p>}
+        {q.n > 0 && <>
+          {q.buyer_fees > 0 && <div className="row note"><span>Service and card fees</span><span className="sp" /><span>{money(q.buyer_fees, pay)}</span></div>}
+          <div className="row total"><span>Total</span><span className="sp" /><span>{money(q.total, pay)}</span></div>
+          {lines.some((l) => l.currency !== pay) && <p className="note">Converted at J${e.fx} per US$.</p>}
+        </>}
+        <label className="f">Name</label><input value={buyer.name} onChange={(x) => setBuyer({ ...buyer, name: x.target.value })} maxLength={80} required autoComplete="name" />
+        <label className="f">Email for the tickets</label><input type="email" value={buyer.email} onChange={(x) => setBuyer({ ...buyer, email: x.target.value })} maxLength={120} required autoComplete="email" />
+        <div className="callout demo-pay"><b>Demo payment</b><div className="note">This shop is a simulation. There is no card form, nothing is charged, and no email is sent. Your passes appear on the next page.</div>
+          <label className="row" style={{ gap: 8, marginTop: 6 }}><input type="checkbox" checked={ok} onChange={(x) => setOk(x.target.checked)} style={{ width: 'auto' }} /> I understand this is a demo order</label></div>
+        {err && <div className="err">{err}</div>}
+        <button className="btn p" disabled={busy || !q.n || !ok}>{busy ? 'Placing order…' : q.n ? `Place demo order · ${money(q.total, pay)}` : 'Choose tickets'}</button>
+      </div>
+    </form>}
+  </>);
+}

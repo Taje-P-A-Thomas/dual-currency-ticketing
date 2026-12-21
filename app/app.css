@@ -1,0 +1,42 @@
+.btn.danger{background:#b91c1c;border-color:#b91c1c;color:#fff}
+.neg{color:#b91c1c}
+.warn-text{color:#b45309}
+tr.tot td{font-weight:700;border-top:2px solid var(--line)}
+.sub-row{background:var(--line-2)}
+.mini-tbl{margin-top:6px}.mini-tbl td{padding:4px 8px;font-size:13px}
+.pool{margin-top:12px;padding:12px;border-radius:10px;background:var(--warn-soft)}
+.recip input,.recip select{padding:6px 8px}
+.code-in{font-size:20px;letter-spacing:.04em;flex:1}
+.cam{width:100%;max-height:320px;margin-top:10px;border-radius:12px;background:#000;object-fit:cover}
+.verdict{border-radius:14px;padding:18px;border:2px solid var(--line);background:#fff}
+.verdict .v-big{font-size:30px;font-weight:800;line-height:1.1;margin-bottom:4px}
+.verdict .v-who{margin-top:6px;font-size:16px}
+.verdict.ok{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.verdict.warn{background:var(--warn-soft);border-color:var(--warn);color:#92400e}
+.verdict.bad{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.tier-prog{margin-bottom:10px}.tier-prog .bar{margin-top:4px}
+/* Public shop */
+.pub{min-height:100vh;background:linear-gradient(180deg,color-mix(in srgb,var(--brand) 10%,#fff) 0,#f6f7fb 320px)}
+.pub-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 20px;font-weight:700;border-bottom:1px solid var(--line);background:#fff}
+.pub-main{max-width:980px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:16px}
+.pub-card{padding:20px}
+.pub-hero h1{font-size:28px;margin:4px 0 8px}
+.pub-grid{display:grid;grid-template-columns:1fr 340px;gap:16px;align-items:start}
+.summary{position:sticky;top:16px;display:flex;flex-direction:column;gap:8px}
+.tier-card{padding:14px 16px}
+.tier-card.vip{border-color:color-mix(in srgb,var(--brand) 40%,var(--line))}
+.tier-card.mystery{background:repeating-linear-gradient(135deg,#fff 0 14px,#fffaf0 14px 28px)}
+.price{font-size:18px;font-weight:700;margin:4px 0}
+.odds{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.odds span{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--warn-soft);color:#92400e}
+.qty{display:flex;align-items:center;gap:8px}.qty span{min-width:22px;text-align:center;font-weight:700}
+.total{font-size:18px;font-weight:800;border-top:1px solid var(--line);padding-top:8px}
+.demo-pay{display:flex;flex-direction:column;gap:2px}
+.passes{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.pass{background:#fff;border:1px solid var(--line);border-top:6px solid var(--brand);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px;text-align:center}
+.pass-head{display:flex;justify-content:space-between;gap:8px;font-weight:700;text-align:left}
+.pass-qr svg{width:100%;max-width:200px;height:auto;margin:0 auto;display:block}
+.pass-code{font-size:15px;letter-spacing:.06em}
+.reveal{padding:8px;border-radius:10px;background:var(--warn-soft);color:#92400e}
+.pass.void{opacity:.55;border-top-color:#9ca3af}.pass.void .pass-qr{filter:grayscale(1);opacity:.4}
+@media (max-width:820px){.pub-grid{grid-template-columns:1fr}.summary{position:static}}
+@media print{.pub-top,.pub-card,.pub-main>p{display:none}.pass{break-inside:avoid}}

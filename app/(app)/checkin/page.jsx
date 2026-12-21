@@ -1,0 +1,8 @@
+import { requireUser } from '@pillar/core/auth';
+import { db, listEvents } from '@/lib/db';
+import CheckIn from '@/components/CheckIn';
+export const dynamic = 'force-dynamic';
+export default async function Page({ searchParams }) {
+  const user = await requireUser(db); const sp = await searchParams;
+  return <CheckIn events={await listEvents(user.id)} initialEvent={Number(sp?.event) || null} />;
+}
