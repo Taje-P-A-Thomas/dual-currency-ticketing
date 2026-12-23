@@ -40,3 +40,5 @@ tr.tot td{font-weight:700;border-top:2px solid var(--line)}
 .pass.void{opacity:.55;border-top-color:#9ca3af}.pass.void .pass-qr{filter:grayscale(1);opacity:.4}
 @media (max-width:820px){.pub-grid{grid-template-columns:1fr}.summary{position:static}}
 @media print{.pub-top,.pub-card,.pub-main>p{display:none}.pass{break-inside:avoid}}
+.paypal-pay{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.paypal-box{min-height:48px;margin-top:4px}

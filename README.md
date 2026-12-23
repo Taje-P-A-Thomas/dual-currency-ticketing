@@ -79,3 +79,13 @@ packages/core/    shared core: sign-in, database helper, charts, formatting and 
 ```
 
 `packages/core` is the same small library all ten of my data and venture apps use, copied in so this repo stands alone.
+
+## Card payments with PayPal's sandbox (optional)
+
+The checkout works as a demo with no setup. To also show PayPal's test card buttons:
+
+1. Sign in at developer.paypal.com, open **Apps & Credentials**, switch to **Sandbox** and create an app.
+2. Copy its **Client ID**.
+3. In Vercel, add the environment variable `NEXT_PUBLIC_PAYPAL_CLIENT_ID` with that value, then redeploy.
+
+Sandbox payments use PayPal's fake test accounts and cards, so no real money moves.

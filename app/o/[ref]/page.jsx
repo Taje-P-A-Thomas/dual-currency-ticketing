@@ -3,10 +3,10 @@ import { db } from '@/lib/db';
 import { orderView } from '@/lib/orders';
 import { qrSvg } from '@/lib/qr';
 import PublicShell from '@/components/PublicShell';
-import { F } from '@pillar/core/fmt';
+import { F, noSept } from '@pillar/core/fmt';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Your tickets', robots: { index: false } };
-const when = (d) => new Date(d).toLocaleString('en-JM', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Jamaica' });
+const when = (d) => noSept(new Date(d).toLocaleString('en-JM', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Jamaica' }));
 export default async function Page({ params }) {
   const { ref } = await params; if (!/^[A-Z0-9]{12}$/.test(ref)) notFound();
   await db.ready(); const v = await orderView(ref, db.q); if (!v) notFound();
@@ -19,8 +19,9 @@ export default async function Page({ params }) {
         <p><b>{o.event_name}</b><br />{o.venue}{o.city ? `, ${o.city}` : ''}<br />{when(o.starts_at)}</p>
         <div className="row" style={{ gap: 18, flexWrap: 'wrap' }}>
           <span>Tickets: <b>{tickets.length}</b></span><span>Subtotal: <b>{F.m(o.subtotal, cur, cur === 'USD' ? 2 : 0)}</b></span>
-          {o.buyer_fees > 0 && <span>Fees: <b>{F.m(o.buyer_fees, cur, cur === 'USD' ? 2 : 0)}</b></span>}<span>Total paid (simulated): <b>{F.m(o.total, cur, cur === 'USD' ? 2 : 0)}</b></span>
+          {o.buyer_fees > 0 && <span>Fees: <b>{F.m(o.buyer_fees, cur, cur === 'USD' ? 2 : 0)}</b></span>}<span>Total paid ({o.payment_method === 'paypal_sandbox' ? 'PayPal sandbox, test money' : 'simulated'}): <b>{F.m(o.total, cur, cur === 'USD' ? 2 : 0)}</b></span>
         </div>
+        {o.payment_method === 'paypal_sandbox' && <p className="note">Paid through PayPal's test sandbox{o.payment_usd != null ? ` (${F.m(o.payment_usd, 'USD', 2)})` : ''}. PayPal reference {o.payment_ref}.</p>}
         {o.status === 'refunded' && <div className="callout" style={{ marginTop: 12 }}>This order was refunded, so these passes no longer work at the gate.</div>}
         <p className="note">Keep this page. Its link is the only copy of your passes in this demo; nothing is emailed.</p>
       </div>

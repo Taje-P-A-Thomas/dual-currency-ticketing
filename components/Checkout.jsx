@@ -1,7 +1,8 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { F } from '@pillar/core/fmt';
-import { quote, conv, odds } from '@/lib/money';
+import { quote, conv, odds, round2 } from '@/lib/money';
+import PayPalPay, { PAYPAL_ON } from './PayPalPay';
 
 const when = (d) => new Date(d).toLocaleString('en-JM', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Jamaica' });
 const money = (v, c) => F.m(v, c, c === 'USD' ? 2 : 0);
@@ -13,13 +14,21 @@ export default function Checkout({ event: e, tiers, open }) {
   const lines = tiers.filter((t) => qty[t.id] > 0).map((t) => ({ ...t, qty: qty[t.id] }));
   const q = useMemo(() => quote(lines.map((l) => ({ price: l.price, currency: l.currency, qty: l.qty })), pay, e), [lines, pay, e]);
   const setQ = (t, v) => setQty((s) => ({ ...s, [t.id]: Math.max(0, Math.min(v, t.max_per_order, t.left)) }));
+  // PayPal charges in US dollars: a JMD cart is converted at the event's own rate.
+  const usd = q.n ? round2(pay === 'USD' ? q.total : conv(q.total, 'JMD', 'USD', e.fx)) : 0;
+  const order = (extra) => fetch('/api/public/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug: e.slug, items: lines.map((l) => ({ tier_id: l.id, qty: l.qty })), pay_currency: pay, buyer_name: buyer.name, buyer_email: buyer.email, ...extra }) })
+    .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Checkout failed.'); return j; });
   const buy = async (ev) => {
     ev.preventDefault(); setErr(''); setBusy(true);
-    try {
-      const r = await fetch('/api/public/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug: e.slug, items: lines.map((l) => ({ tier_id: l.id, qty: l.qty })), pay_currency: pay, buyer_name: buyer.name, buyer_email: buyer.email, demo_payment: ok }) });
-      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Checkout failed.');
-      location.href = `/o/${j.ref}`;
-    } catch (x) { setErr(x.message); setBusy(false); }
+    try { const j = await order({ demo_payment: ok }); location.href = `/o/${j.ref}`; } catch (x) { setErr(x.message); setBusy(false); }
+  };
+  const checkBuyer = () => (!q.n ? 'Choose tickets first.' : !buyer.name.trim() ? 'Enter your name first.' : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyer.email.trim()) ? 'Enter a valid email for the tickets first.' : '');
+  const paidWithPayPal = async (d) => {
+    const cap = d?.purchase_units?.[0]?.payments?.captures?.[0];
+    if (d?.status !== 'COMPLETED' || !d.id) { setErr('PayPal did not complete the payment. Nothing was ordered.'); return; }
+    setBusy(true); setErr('');
+    try { const j = await order({ payment: 'paypal', paypal_order_id: d.id, paypal_amount_usd: cap?.amount?.value ?? usd }); location.href = `/o/${j.ref}`; }
+    catch (x) { setErr(`PayPal took the test payment (${d.id}) but the order failed: ${x.message} No real money moved; refund it in the PayPal sandbox if needed.`); setBusy(false); }
   };
   return (<>
     <div className="card pub-card pub-hero">
@@ -57,7 +66,12 @@ export default function Checkout({ event: e, tiers, open }) {
         </>}
         <label className="f">Name</label><input value={buyer.name} onChange={(x) => setBuyer({ ...buyer, name: x.target.value })} maxLength={80} required autoComplete="name" />
         <label className="f">Email for the tickets</label><input type="email" value={buyer.email} onChange={(x) => setBuyer({ ...buyer, email: x.target.value })} maxLength={120} required autoComplete="email" />
-        <div className="callout demo-pay"><b>Demo payment</b><div className="note">This shop is a simulation. There is no card form, nothing is charged, and no email is sent. Your passes appear on the next page.</div>
+        {PAYPAL_ON ? <div className="paypal-pay">
+          <b>Pay with PayPal or a card</b>
+          <div className="note">Uses PayPal's test sandbox: sign in with a sandbox buyer account or a test card. No real money moves.{pay === 'JMD' && q.n > 0 ? ` PayPal charges in US$: ${money(usd, 'USD')} for ${money(q.total, 'JMD')} at J$${e.fx} per US$.` : ''}</div>
+          {q.n > 0 ? <PayPalPay getOrder={() => ({ value: usd.toFixed(2), description: `${q.n} ticket${q.n === 1 ? '' : 's'} · ${e.name}` })} validate={checkBuyer} onPaid={paidWithPayPal} onError={setErr} /> : <p className="note">Choose tickets to pay.</p>}
+        </div> : <p className="note">Card payments use PayPal's test sandbox once it's connected.</p>}
+        <div className="callout demo-pay"><b>{PAYPAL_ON ? 'Or place a demo order' : 'Demo payment'}</b><div className="note">{PAYPAL_ON ? 'Nothing is charged and no email is sent. Your passes appear on the next page.' : 'This shop is a simulation. There is no card form, nothing is charged, and no email is sent. Your passes appear on the next page.'}</div>
           <label className="row" style={{ gap: 8, marginTop: 6 }}><input type="checkbox" checked={ok} onChange={(x) => setOk(x.target.checked)} style={{ width: 'auto' }} /> I understand this is a demo order</label></div>
         {err && <div className="err">{err}</div>}
         <button className="btn p" disabled={busy || !q.n || !ok}>{busy ? 'Placing order…' : q.n ? `Place demo order · ${money(q.total, pay)}` : 'Choose tickets'}</button>
