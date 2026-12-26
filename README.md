@@ -1,5 +1,7 @@
 # Dual-Currency Ticketing
 
+![CI](https://github.com/Taje-P-A-Thomas/dual-currency-ticketing/actions/workflows/ci.yml/badge.svg)
+
 Sell tickets in JMD and US dollars, scan QR passes at the gate and pay partners out in the currency they want.
 
 **Portfolio pillar:** Ventures & Strategy  
@@ -48,6 +50,12 @@ Build events with standard, VIP and mystery tiers, share a public checkout, issu
 ## Outcome
 
 Faster sales, smooth gate check-in and payouts nobody argues about. Concept app: every company, person and figure in the demo is fictional.
+
+## Checks
+
+`npm run lint`, `npm run format:check` and `npm test` (unit tests of the calculations) run anywhere.
+`npm run build && npm run test:smoke` starts the app against a Postgres `DATABASE_URL` and opens every page.
+GitHub Actions runs all of these on every push.
 
 ## Run it on your own computer
 
