@@ -4,8 +4,18 @@ import { db, getEvent } from '@/lib/db';
 import EventDetail from '@/components/EventDetail';
 export const dynamic = 'force-dynamic';
 export default async function Page({ params, searchParams }) {
-  const user = await requireUser(db); const { id } = await params; const sp = await searchParams;
+  const user = await requireUser(db);
+  const { id } = await params;
+  const sp = await searchParams;
   if (!/^\d+$/.test(id)) notFound();
-  const d = await getEvent(user.id, Number(id)); if (!d) notFound();
-  return <EventDetail data={d} initialTab={['overview', 'tiers', 'orders', 'settings'].includes(sp?.tab) ? sp.tab : 'overview'} />;
+  const d = await getEvent(user.id, Number(id));
+  if (!d) notFound();
+  return (
+    <EventDetail
+      data={d}
+      initialTab={
+        ['overview', 'tiers', 'orders', 'settings'].includes(sp?.tab) ? sp.tab : 'overview'
+      }
+    />
+  );
 }

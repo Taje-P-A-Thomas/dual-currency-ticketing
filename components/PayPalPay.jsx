@@ -16,8 +16,13 @@ function loadSdk() {
     const s = document.createElement('script');
     s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(CLIENT_ID)}&currency=USD&intent=capture&components=buttons`;
     s.async = true;
-    s.onload = () => (window.paypal?.Buttons ? resolve(window.paypal) : reject(new Error('PayPal did not load.')));
-    s.onerror = () => { sdk = null; s.remove(); reject(new Error('PayPal could not be reached.')); };
+    s.onload = () =>
+      window.paypal?.Buttons ? resolve(window.paypal) : reject(new Error('PayPal did not load.'));
+    s.onerror = () => {
+      sdk = null;
+      s.remove();
+      reject(new Error('PayPal could not be reached.'));
+    };
     document.head.appendChild(s);
   });
   return sdk;
@@ -26,30 +31,73 @@ function loadSdk() {
 // getOrder() -> { value: '12.34', description }; validate() -> error text or ''; onPaid(details) runs after capture.
 export default function PayPalPay({ getOrder, validate, onPaid, onError }) {
   const box = useRef(null);
-  const cb = useRef({}); cb.current = { getOrder, validate, onPaid, onError };
+  const cb = useRef({});
+  cb.current = { getOrder, validate, onPaid, onError };
   const [state, setState] = useState('loading');
   useEffect(() => {
-    let buttons, dead = false;
-    loadSdk().then((paypal) => {
-      if (dead || !box.current) return;
-      buttons = paypal.Buttons({
-        style: { layout: 'vertical', shape: 'rect', label: 'pay', height: 44 },
-        onClick: (data, actions) => { const e = cb.current.validate(); cb.current.onError(e || ''); return e ? actions.reject() : actions.resolve(); },
-        createOrder: (data, actions) => {
-          const o = cb.current.getOrder();
-          return actions.order.create({ intent: 'CAPTURE', purchase_units: [{ amount: { currency_code: 'USD', value: o.value }, description: o.description.slice(0, 120) }], application_context: { shipping_preference: 'NO_SHIPPING' } });
-        },
-        onApprove: async (data, actions) => { const d = await actions.order.capture(); await cb.current.onPaid(d); },
-        onCancel: () => cb.current.onError('PayPal payment cancelled. Nothing was charged.'),
-        onError: (err) => cb.current.onError(`PayPal could not finish the payment.${err?.message ? ' ' + err.message : ''}`),
+    let buttons,
+      dead = false;
+    loadSdk()
+      .then((paypal) => {
+        if (dead || !box.current) return;
+        buttons = paypal.Buttons({
+          style: { layout: 'vertical', shape: 'rect', label: 'pay', height: 44 },
+          onClick: (data, actions) => {
+            const e = cb.current.validate();
+            cb.current.onError(e || '');
+            return e ? actions.reject() : actions.resolve();
+          },
+          createOrder: (data, actions) => {
+            const o = cb.current.getOrder();
+            return actions.order.create({
+              intent: 'CAPTURE',
+              purchase_units: [
+                {
+                  amount: { currency_code: 'USD', value: o.value },
+                  description: o.description.slice(0, 120),
+                },
+              ],
+              application_context: { shipping_preference: 'NO_SHIPPING' },
+            });
+          },
+          onApprove: async (data, actions) => {
+            const d = await actions.order.capture();
+            await cb.current.onPaid(d);
+          },
+          onCancel: () => cb.current.onError('PayPal payment cancelled. Nothing was charged.'),
+          onError: (err) =>
+            cb.current.onError(
+              `PayPal could not finish the payment.${err?.message ? ' ' + err.message : ''}`,
+            ),
+        });
+        buttons
+          .render(box.current)
+          .then(() => {
+            if (!dead) setState('ready');
+          })
+          .catch(() => {
+            if (!dead) setState('error');
+          });
+      })
+      .catch(() => {
+        if (!dead) setState('error');
       });
-      buttons.render(box.current).then(() => { if (!dead) setState('ready'); }).catch(() => { if (!dead) setState('error'); });
-    }).catch(() => { if (!dead) setState('error'); });
-    return () => { dead = true; try { buttons?.close?.(); } catch {} };
+    return () => {
+      dead = true;
+      try {
+        buttons?.close?.();
+      } catch {}
+    };
   }, []);
-  return (<div className="paypal-box">
-    {state === 'loading' && <p className="note">Loading PayPal…</p>}
-    {state === 'error' && <p className="err">PayPal could not load. Check your connection, or place a demo order below.</p>}
-    <div ref={box} />
-  </div>);
+  return (
+    <div className="paypal-box">
+      {state === 'loading' && <p className="note">Loading PayPal…</p>}
+      {state === 'error' && (
+        <p className="err">
+          PayPal could not load. Check your connection, or place a demo order below.
+        </p>
+      )}
+      <div ref={box} />
+    </div>
+  );
 }
