@@ -97,3 +97,7 @@ The checkout works as a demo with no setup. To also show PayPal's test card butt
 3. In Vercel, add the environment variable `NEXT_PUBLIC_PAYPAL_CLIENT_ID` with that value, then redeploy.
 
 Sandbox payments use PayPal's fake test accounts and cards, so no real money moves.
+
+## Licence
+
+All rights reserved. Copyright (c) 2026 Tajé Pierre André Thomas. The code is published so people can read it; copying, modifying, distributing or using it needs his written permission. See [LICENSE](LICENSE).
