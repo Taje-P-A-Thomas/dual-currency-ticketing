@@ -147,13 +147,15 @@ export default function Checkout({ event: e, tiers, open }) {
               <b>Choose tickets</b>
               <span className="sp" />
               <span className="note">Pay in</span>
-              <div className="seg">
+              <div className="seg" role="group" aria-label="Currency">
                 {
                   /** @type {Cur[]} */ (['JMD', 'USD']).map((c) => (
                     <button
                       type="button"
                       key={c}
                       className={pay === c ? 'on' : ''}
+                      aria-pressed={pay === c}
+                      aria-label={`Pay in ${c}`}
                       onClick={() => setPay(c)}
                     >
                       {c}
@@ -257,16 +259,22 @@ export default function Checkout({ event: e, tiers, open }) {
                 )}
               </>
             )}
-            <label className="f">Name</label>
+            <label className="f" htmlFor="buyer-name">
+              Name
+            </label>
             <input
+              id="buyer-name"
               value={buyer.name}
               onChange={(x) => setBuyer({ ...buyer, name: x.target.value })}
               maxLength={80}
               required
               autoComplete="name"
             />
-            <label className="f">Email for the tickets</label>
+            <label className="f" htmlFor="buyer-email">
+              Email for the tickets
+            </label>
             <input
+              id="buyer-email"
               type="email"
               value={buyer.email}
               onChange={(x) => setBuyer({ ...buyer, email: x.target.value })}
