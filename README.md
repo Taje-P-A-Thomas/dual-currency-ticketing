@@ -20,6 +20,7 @@ Build events with standard, VIP and mystery tiers, share a public checkout, issu
 
 - Events with standard, VIP and mystery-upgrade tiers
 - Public checkout in JMD or USD, with fees passed on or absorbed
+- Event page, checkout and passes in English, Spanish or French (picked from the browser, with a switch), prices also shown in Canadian dollars, euros or pounds, and event times on Jamaica's clock and the buyer's own
 - QR passes and a gate check-in screen with duplicate detection
 - Refunds, door sales and complimentary tickets
 - Payout statements split between partners in JMD and USD

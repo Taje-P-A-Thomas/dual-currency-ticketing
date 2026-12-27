@@ -2,13 +2,16 @@ import { notFound } from 'next/navigation';
 import { db, nums, tiersFor } from '@/lib/db';
 import PublicShell from '@/components/PublicShell';
 import Checkout from '@/components/Checkout';
+import { t } from '@/lib/i18n';
+import { pageLang } from '@/lib/lang-server';
 export const dynamic = 'force-dynamic';
 /** @param {Pick<import('@pillar/core/meta').PageProps, 'params'>} props */
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   await db.ready();
   const e = await db.one('SELECT name FROM tk_events WHERE slug = $1', [slug]);
-  return { title: e ? `${e.name} · tickets` : 'Event not found' };
+  const d = t(await pageLang());
+  return { title: e ? `${e.name} · ${d.titleTickets}` : d.notFound };
 }
 /** @param {Pick<import('@pillar/core/meta').PageProps, 'params'>} props */
 export default async function Page({ params }) {
@@ -19,6 +22,7 @@ export default async function Page({ params }) {
   const ev = nums(e);
   const tiers = ev.status === 'draft' ? [] : (await tiersFor(ev.id)).filter((t) => !t.hidden);
   const ended = new Date(ev.ends_at) < new Date();
+  const lang = await pageLang();
   const pub = {
     slug: ev.slug,
     name: ev.name,
@@ -52,8 +56,8 @@ export default async function Page({ params }) {
     ),
   }));
   return (
-    <PublicShell color={ev.color}>
-      <Checkout event={pub} tiers={T} open={ev.status === 'on_sale' && !ended} />
+    <PublicShell color={ev.color} lang={lang}>
+      <Checkout event={pub} tiers={T} open={ev.status === 'on_sale' && !ended} lang={lang} />
     </PublicShell>
   );
 }

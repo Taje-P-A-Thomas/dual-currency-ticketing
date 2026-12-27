@@ -1,11 +1,17 @@
 import { APP } from '@/lib/app';
-/** @param {{ color?: string, children: import('react').ReactNode }} props */
-export default function PublicShell({ color, children }) {
+import { t } from '@/lib/i18n';
+import LangSwitch from './LangSwitch';
+/** @param {{ color?: string, lang: import('@/lib/i18n').Lang, children: import('react').ReactNode }} props */
+export default function PublicShell({ color, lang, children }) {
+  const d = t(lang);
   return (
     <div className="pub" style={color ? { '--brand': color } : undefined}>
       <header className="pub-top">
-        <span>{APP.icon} Demo ticket shop</span>
-        <span className="note">Concept app. Checkout is simulated and no money moves.</span>
+        <span>
+          {APP.icon} {d.shop}
+        </span>
+        <span className="note">{d.shopNote}</span>
+        <LangSwitch lang={lang} />
       </header>
       <main className="pub-main">{children}</main>
     </div>

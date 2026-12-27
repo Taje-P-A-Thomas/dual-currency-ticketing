@@ -1,23 +1,29 @@
 'use client';
-import { useMemo, useState } from 'react';
-import { F } from '@pillar/core/fmt';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { quote, conv, odds, round2 } from '@/lib/money';
+import {
+  approx,
+  fmtMoney,
+  fmtWhen,
+  localWhen,
+  payCurrency,
+  t as tr,
+  VIEW_CURS,
+  viewForTag,
+} from '@/lib/i18n';
 import PayPalPay, { PAYPAL_ON } from './PayPalPay';
 
 /** @typedef {import('@/lib/types').Cur} Cur */
-/** @param {string} d */
-const when = (d) =>
-  new Date(d).toLocaleString('en-JM', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: 'America/Jamaica',
-  });
-/** @param {number} v @param {Cur} c */
-const money = (v, c) => F.m(v, c, c === 'USD' ? 2 : 0);
+/** @typedef {import('@/lib/i18n').ViewCur} ViewCur */
+const LONG = /** @type {const} */ ({ weekday: 'long', month: 'long' });
+// True only in the browser after hydration, so the visitor's clock and currency never cause a mismatch.
+const noop = () => () => {};
+const useMounted = () =>
+  useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
 
 /**
  * The event as its public page shows it (no owner-only fields).
@@ -33,10 +39,24 @@ const money = (v, c) => F.m(v, c, c === 'USD' ? 2 : 0);
  *   | 'max_per_order' | 'perks'> & { left: number, pool: PublicPrize[] }} PublicTier
  */
 
-/** @param {{ event: PublicEvent, tiers: PublicTier[], open: boolean }} props */
-export default function Checkout({ event: e, tiers, open }) {
+/** @param {{ event: PublicEvent, tiers: PublicTier[], open: boolean, lang: import('@/lib/i18n').Lang }} props */
+export default function Checkout({ event: e, tiers, open, lang }) {
+  const d = tr(lang);
+  const mounted = useMounted();
   const [qty, setQty] = useState(/** @type {Record<number, number>} */ ({}));
-  const [pay, setPay] = useState(/** @type {Cur} */ ('JMD'));
+  // Display currency: chosen by the visitor, else a guess from the browser's region (J$ on the server).
+  const [picked, setPicked] = useState(/** @type {ViewCur | null} */ (null));
+  const view = picked ?? (mounted ? viewForTag(navigator.language) : 'JMD');
+  const pay = payCurrency(view);
+  const foreign = view === 'CAD' || view === 'EUR' || view === 'GBP' ? view : null;
+  /** @param {number} v @param {Cur} c */
+  const money = (v, c) => fmtMoney(v, c, lang);
+  /** A US$ amount with its approximate value in the visitor's currency. @param {number} v @param {Cur} c */
+  const shown = (v, c) =>
+    foreign && c === 'USD' ? `${approx(v, foreign, lang)} (${money(v, c)})` : money(v, c);
+  const yourTime = mounted
+    ? localWhen(e.starts_at, lang, Intl.DateTimeFormat().resolvedOptions().timeZone)
+    : null;
   const [buyer, setBuyer] = useState({ name: '', email: '' });
   const [ok, setOk] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -71,7 +91,7 @@ export default function Checkout({ event: e, tiers, open }) {
       }),
     }).then(async (r) => {
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || 'Checkout failed.');
+      if (!r.ok) throw new Error(j.error || d.checkoutFailed);
       return j;
     });
   /** @param {import('react').FormEvent} ev */
@@ -89,17 +109,17 @@ export default function Checkout({ event: e, tiers, open }) {
   };
   const checkBuyer = () =>
     !q.n
-      ? 'Choose tickets first.'
+      ? d.needTickets
       : !buyer.name.trim()
-        ? 'Enter your name first.'
+        ? d.needName
         : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyer.email.trim())
-          ? 'Enter a valid email for the tickets first.'
+          ? d.needEmail
           : '';
-  /** @param {import('./PayPalPay').PayPalCapture} d */
-  const paidWithPayPal = async (d) => {
-    const cap = d?.purchase_units?.[0]?.payments?.captures?.[0];
-    if (d?.status !== 'COMPLETED' || !d.id) {
-      setErr('PayPal did not complete the payment. Nothing was ordered.');
+  /** @param {import('./PayPalPay').PayPalCapture} p */
+  const paidWithPayPal = async (p) => {
+    const cap = p?.purchase_units?.[0]?.payments?.captures?.[0];
+    if (p?.status !== 'COMPLETED' || !p.id) {
+      setErr(d.paypalIncomplete);
       return;
     }
     setBusy(true);
@@ -107,14 +127,12 @@ export default function Checkout({ event: e, tiers, open }) {
     try {
       const j = await order({
         payment: 'paypal',
-        paypal_order_id: d.id,
+        paypal_order_id: p.id,
         paypal_amount_usd: cap?.amount?.value ?? usd,
       });
       location.href = `/o/${j.ref}`;
     } catch (x) {
-      setErr(
-        `PayPal took the test payment (${d.id}) but the order failed: ${/** @type {Error} */ (x).message} No real money moved; refund it in the PayPal sandbox if needed.`,
-      );
+      setErr(d.paypalOrderFailed(p.id, /** @type {Error} */ (x).message));
       setBusy(false);
     }
   };
@@ -127,41 +145,43 @@ export default function Checkout({ event: e, tiers, open }) {
         </p>
         <h1 style={{ margin: '4px 0 6px' }}>{e.name}</h1>
         <p style={{ margin: 0 }}>
-          <b>{when(e.starts_at)}</b>
+          <b>{fmtWhen(e.starts_at, lang, LONG)}</b> <span className="note">({d.venueTime})</span>
         </p>
+        {yourTime && (
+          <p className="note" style={{ margin: '2px 0 0' }}>
+            {d.yourTime(yourTime)}
+          </p>
+        )}
         {e.description && <p style={{ whiteSpace: 'pre-wrap' }}>{e.description}</p>}
         {!open && (
           <div className="callout">
             {e.status === 'draft'
-              ? 'Tickets for this event are not on sale yet.'
+              ? d.notOnSale
               : new Date(e.ends_at) < new Date()
-                ? 'This event has ended.'
-                : 'Ticket sales for this event are closed.'}
+                ? d.ended
+                : d.closed}
           </div>
         )}
       </div>
       {open && (
         <form className="pub-grid" onSubmit={buy}>
           <div className="stack" style={{ gap: 12 }}>
-            <div className="row">
-              <b>Choose tickets</b>
+            <div className="row seg-wrap">
+              <b>{d.choose}</b>
               <span className="sp" />
-              <span className="note">Pay in</span>
-              <div className="seg" role="group" aria-label="Currency">
-                {
-                  /** @type {Cur[]} */ (['JMD', 'USD']).map((c) => (
-                    <button
-                      type="button"
-                      key={c}
-                      className={pay === c ? 'on' : ''}
-                      aria-pressed={pay === c}
-                      aria-label={`Pay in ${c}`}
-                      onClick={() => setPay(c)}
-                    >
-                      {c}
-                    </button>
-                  ))
-                }
+              <span className="note">{d.pricesIn}</span>
+              <div className="seg" role="group" aria-label={d.pricesIn}>
+                {VIEW_CURS.map((c) => (
+                  <button
+                    type="button"
+                    key={c}
+                    className={view === c ? 'on' : ''}
+                    aria-pressed={view === c}
+                    onClick={() => setPicked(c)}
+                  >
+                    {c}
+                  </button>
+                ))}
               </div>
             </div>
             {tiers.map((t) => (
@@ -171,14 +191,16 @@ export default function Checkout({ event: e, tiers, open }) {
                     <div className="row" style={{ gap: 6 }}>
                       <b>{t.name}</b>
                       {t.kind === 'vip' && <span className="tag">VIP</span>}
-                      {t.kind === 'mystery' && <span className="tag warn">Mystery</span>}
+                      {t.kind === 'mystery' && <span className="tag warn">{d.mystery}</span>}
                     </div>
                     <div className="price">
                       {money(t.price, t.currency)}
-                      {t.currency !== pay && (
+                      {(t.currency !== pay || foreign) && (
                         <span className="note">
                           {' '}
-                          ≈ {money(conv(t.price, t.currency, pay, e.fx), pay)}
+                          {foreign
+                            ? approx(conv(t.price, t.currency, 'USD', e.fx), foreign, lang)
+                            : `≈ ${money(conv(t.price, t.currency, pay, e.fx), pay)}`}
                         </span>
                       )}
                     </div>
@@ -199,7 +221,7 @@ export default function Checkout({ event: e, tiers, open }) {
                         type="button"
                         className="btn sm ghost"
                         onClick={() => setQ(t, (qty[t.id] || 0) - 1)}
-                        aria-label={`One fewer ${t.name}`}
+                        aria-label={d.oneFewer(t.name)}
                       >
                         −
                       </button>
@@ -208,25 +230,25 @@ export default function Checkout({ event: e, tiers, open }) {
                         type="button"
                         className="btn sm ghost"
                         onClick={() => setQ(t, (qty[t.id] || 0) + 1)}
-                        aria-label={`One more ${t.name}`}
+                        aria-label={d.oneMore(t.name)}
                       >
                         +
                       </button>
                     </div>
                   ) : (
-                    <span className="tag bad">Sold out</span>
+                    <span className="tag bad">{d.soldOut}</span>
                   )}
                 </div>
                 {t.left > 0 && t.left <= 20 && (
                   <div className="note" style={{ color: '#b45309' }}>
-                    Only {t.left} left
+                    {d.onlyLeft(t.left)}
                   </div>
                 )}
               </div>
             ))}
           </div>
           <div className="card pub-card summary">
-            <b>Your order</b>
+            <b>{d.yourOrder}</b>
             {lines.length ? (
               lines.map((l) => (
                 <div key={l.id} className="row">
@@ -234,33 +256,34 @@ export default function Checkout({ event: e, tiers, open }) {
                     {l.qty} × {l.name}
                   </span>
                   <span className="sp" />
-                  <span>{money(conv(l.price, l.currency, pay, e.fx) * l.qty, pay)}</span>
+                  <span>{shown(conv(l.price, l.currency, pay, e.fx) * l.qty, pay)}</span>
                 </div>
               ))
             ) : (
-              <p className="note">No tickets chosen yet.</p>
+              <p className="note">{d.noneYet}</p>
             )}
             {q.n > 0 && (
               <>
                 {q.buyer_fees > 0 && (
                   <div className="row note">
-                    <span>Service and card fees</span>
+                    <span>{d.fees}</span>
                     <span className="sp" />
-                    <span>{money(q.buyer_fees, pay)}</span>
+                    <span>{shown(q.buyer_fees, pay)}</span>
                   </div>
                 )}
                 <div className="row total">
-                  <span>Total</span>
+                  <span>{d.total}</span>
                   <span className="sp" />
-                  <span>{money(q.total, pay)}</span>
+                  <span>{shown(q.total, pay)}</span>
                 </div>
                 {lines.some((l) => l.currency !== pay) && (
-                  <p className="note">Converted at J${e.fx} per US$.</p>
+                  <p className="note">{d.convertedAt(String(e.fx))}</p>
                 )}
+                {foreign && <p className="note">{d.approxNote(money(q.total, 'USD'))}</p>}
               </>
             )}
             <label className="f" htmlFor="buyer-name">
-              Name
+              {d.name}
             </label>
             <input
               id="buyer-name"
@@ -271,7 +294,7 @@ export default function Checkout({ event: e, tiers, open }) {
               autoComplete="name"
             />
             <label className="f" htmlFor="buyer-email">
-              Email for the tickets
+              {d.email}
             </label>
             <input
               id="buyer-email"
@@ -284,38 +307,34 @@ export default function Checkout({ event: e, tiers, open }) {
             />
             {PAYPAL_ON ? (
               <div className="paypal-pay">
-                <b>Pay with PayPal or a card</b>
+                <b>{d.payPaypal}</b>
                 <div className="note">
-                  Uses PayPal's test sandbox: sign in with a sandbox buyer account or a test card.
-                  No real money moves.
+                  {d.sandbox}
                   {pay === 'JMD' && q.n > 0
-                    ? ` PayPal charges in US$: ${money(usd, 'USD')} for ${money(q.total, 'JMD')} at J$${e.fx} per US$.`
+                    ? d.paypalUsd(money(usd, 'USD'), money(q.total, 'JMD'), String(e.fx))
                     : ''}
                 </div>
                 {q.n > 0 ? (
                   <PayPalPay
                     getOrder={() => ({
                       value: usd.toFixed(2),
-                      description: `${q.n} ticket${q.n === 1 ? '' : 's'} · ${e.name}`,
+                      description: `${d.ticketsCount(q.n)} · ${e.name}`,
                     })}
                     validate={checkBuyer}
                     onPaid={paidWithPayPal}
                     onError={setErr}
+                    lang={lang}
                   />
                 ) : (
-                  <p className="note">Choose tickets to pay.</p>
+                  <p className="note">{d.chooseToPay}</p>
                 )}
               </div>
             ) : (
-              <p className="note">Card payments use PayPal's test sandbox once it's connected.</p>
+              <p className="note">{d.sandboxLater}</p>
             )}
             <div className="callout demo-pay">
-              <b>{PAYPAL_ON ? 'Or place a demo order' : 'Demo payment'}</b>
-              <div className="note">
-                {PAYPAL_ON
-                  ? 'Nothing is charged and no email is sent. Your passes appear on the next page.'
-                  : 'This shop is a simulation. There is no card form, nothing is charged, and no email is sent. Your passes appear on the next page.'}
-              </div>
+              <b>{PAYPAL_ON ? d.orDemo : d.demoPay}</b>
+              <div className="note">{PAYPAL_ON ? d.demoNoteP : d.demoNote}</div>
               <label className="row" style={{ gap: 8, marginTop: 6 }}>
                 <input
                   type="checkbox"
@@ -323,16 +342,12 @@ export default function Checkout({ event: e, tiers, open }) {
                   onChange={(x) => setOk(x.target.checked)}
                   style={{ width: 'auto' }}
                 />{' '}
-                I understand this is a demo order
+                {d.understand}
               </label>
             </div>
             {err && <div className="err">{err}</div>}
             <button className="btn p" disabled={busy || !q.n || !ok}>
-              {busy
-                ? 'Placing order…'
-                : q.n
-                  ? `Place demo order · ${money(q.total, pay)}`
-                  : 'Choose tickets'}
+              {busy ? d.placing : q.n ? d.place(money(q.total, pay)) : d.choose}
             </button>
           </div>
         </form>

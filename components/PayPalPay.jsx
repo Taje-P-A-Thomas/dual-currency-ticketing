@@ -3,6 +3,8 @@
 // to a sandbox app's Client ID; the browser creates and captures the PayPal order, then the page finishes
 // the ticket purchase. No key is stored in the code.
 import { useEffect, useRef, useState } from 'react';
+import { t } from '@/lib/i18n';
+/** @typedef {import('@/lib/i18n').Dict} Dict */
 
 const CLIENT_ID = process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID || '';
 export const PAYPAL_ON = !!CLIENT_ID;
@@ -57,12 +59,16 @@ function loadSdk() {
  * @property {() => string} validate
  * @property {(details: PayPalCapture) => unknown} onPaid
  * @property {(message: string) => void} onError
+ * @property {import('@/lib/i18n').Lang} [lang] the page language (English by default)
  */
 /** @param {PayPalPayProps} props */
-export default function PayPalPay({ getOrder, validate, onPaid, onError }) {
+export default function PayPalPay({ getOrder, validate, onPaid, onError, lang = 'en' }) {
+  const d = t(lang);
   const box = useRef(/** @type {HTMLDivElement | null} */ (null));
-  const cb = useRef(/** @type {PayPalPayProps} */ ({ getOrder, validate, onPaid, onError }));
-  cb.current = { getOrder, validate, onPaid, onError };
+  const cb = useRef(
+    /** @type {PayPalPayProps & { d: Dict }} */ ({ getOrder, validate, onPaid, onError, d }),
+  );
+  cb.current = { getOrder, validate, onPaid, onError, d };
   const [state, setState] = useState('loading');
   useEffect(() => {
     /** @type {PayPalButtons | undefined} */
@@ -95,10 +101,10 @@ export default function PayPalPay({ getOrder, validate, onPaid, onError }) {
             const d = await actions.order.capture();
             await cb.current.onPaid(d);
           },
-          onCancel: () => cb.current.onError('PayPal payment cancelled. Nothing was charged.'),
+          onCancel: () => cb.current.onError(cb.current.d.paypalCancelled),
           onError: (/** @type {Error | undefined} */ err) =>
             cb.current.onError(
-              `PayPal could not finish the payment.${err?.message ? ' ' + err.message : ''}`,
+              `${cb.current.d.paypalFailed}${err?.message ? ' ' + err.message : ''}`,
             ),
         });
         buttons
@@ -122,12 +128,8 @@ export default function PayPalPay({ getOrder, validate, onPaid, onError }) {
   }, []);
   return (
     <div className="paypal-box">
-      {state === 'loading' && <p className="note">Loading PayPal…</p>}
-      {state === 'error' && (
-        <p className="err">
-          PayPal could not load. Check your connection, or place a demo order below.
-        </p>
-      )}
+      {state === 'loading' && <p className="note">{d.paypalLoading}</p>}
+      {state === 'error' && <p className="err">{d.paypalNoLoad}</p>}
       <div ref={box} />
     </div>
   );
