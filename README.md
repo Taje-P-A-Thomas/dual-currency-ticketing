@@ -53,7 +53,7 @@ Faster sales, smooth gate check-in and payouts nobody argues about. Concept app:
 
 ## Checks
 
-`npm run lint`, `npm run format:check` and `npm test` (unit tests of the calculations) run anywhere.
+`npm run lint`, `npm run format:check`, `npm run typecheck` (JSDoc type check) and `npm test` (unit tests of the calculations and of sign-in) run anywhere.
 `npm run build && npm run test:smoke` starts the app against a Postgres `DATABASE_URL` and opens every page.
 GitHub Actions runs all of these on every push.
 

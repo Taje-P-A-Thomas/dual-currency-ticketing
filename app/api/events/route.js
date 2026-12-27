@@ -19,7 +19,8 @@ export const POST = handler(db, async ({ user, body }) => {
       )
     ).rows[0];
     await c.query(
-      "INSERT INTO tk_tiers (user_id, event_id, name, kind, currency, price, quantity, max_per_order, position) VALUES ($1,$2,'General admission','standard','JMD',5000,500,8,0),($1,$2,'VIP','vip','JMD',12000,80,4,1)",
+      'INSERT INTO tk_tiers (user_id, event_id, name, kind, currency, price, quantity, ' +
+        "max_per_order, position) VALUES ($1,$2,'General admission','standard','JMD',5000,500,8,0),($1,$2,'VIP','vip','JMD',12000,80,4,1)",
       [user.id, ev.id],
     );
     await c.query(

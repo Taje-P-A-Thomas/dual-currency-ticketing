@@ -89,7 +89,7 @@ export default function CheckIn({ events, initialEvent }) {
     let det;
     (async () => {
       try {
-        det = new window.BarcodeDetector({ formats: ['qr_code'] });
+        det = new /** @type {any} */ (window).BarcodeDetector({ formats: ['qr_code'] });
         stream.current = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: 'environment' },
         });

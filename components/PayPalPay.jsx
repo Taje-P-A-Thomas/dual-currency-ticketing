@@ -10,14 +10,15 @@ export const PAYPAL_ON = !!CLIENT_ID;
 let sdk = null;
 function loadSdk() {
   if (typeof window === 'undefined') return Promise.reject(new Error('No browser'));
-  if (window.paypal?.Buttons) return Promise.resolve(window.paypal);
+  const w = /** @type {any} */ (window); // the PayPal script adds window.paypal
+  if (w.paypal?.Buttons) return Promise.resolve(w.paypal);
   if (sdk) return sdk;
   sdk = new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(CLIENT_ID)}&currency=USD&intent=capture&components=buttons`;
     s.async = true;
     s.onload = () =>
-      window.paypal?.Buttons ? resolve(window.paypal) : reject(new Error('PayPal did not load.'));
+      w.paypal?.Buttons ? resolve(w.paypal) : reject(new Error('PayPal did not load.'));
     s.onerror = () => {
       sdk = null;
       s.remove();
@@ -31,6 +32,7 @@ function loadSdk() {
 // getOrder() -> { value: '12.34', description }; validate() -> error text or ''; onPaid(details) runs after capture.
 export default function PayPalPay({ getOrder, validate, onPaid, onError }) {
   const box = useRef(null);
+  /** @type {import("react").MutableRefObject<{ getOrder?: any, validate?: any, onPaid?: any, onError?: any }>} */
   const cb = useRef({});
   cb.current = { getOrder, validate, onPaid, onError };
   const [state, setState] = useState('loading');

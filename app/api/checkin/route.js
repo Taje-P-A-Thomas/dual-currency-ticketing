@@ -15,7 +15,8 @@ export const POST = handler(db, async ({ user, body }) => {
   return await db.tx(async (c) => {
     const t = (
       await c.query(
-        `SELECT k.*, t.name AS tier, r.name AS revealed, o.buyer_name, o.status AS order_status FROM tk_tickets k LEFT JOIN tk_tiers t ON t.id = k.tier_id LEFT JOIN tk_tiers r ON r.id = k.revealed_tier_id
+        `SELECT k.*, t.name AS tier, r.name AS revealed, o.buyer_name, o.status AS order_status FROM
+          tk_tickets k LEFT JOIN tk_tiers t ON t.id = k.tier_id LEFT JOIN tk_tiers r ON r.id = k.revealed_tier_id
       JOIN tk_orders o ON o.id = k.order_id WHERE k.code = $1 AND k.user_id = $2 FOR UPDATE OF k`,
         [code, user.id],
       )
