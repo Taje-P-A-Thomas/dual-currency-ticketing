@@ -6,6 +6,13 @@ import { toCSV, download } from '@pillar/core/fmt';
 import { statement, CUR } from '@/lib/money';
 import { money, n0 } from './util';
 
+/** @typedef {import('@/lib/types').EventRow} EventRow */
+/**
+ * @param {{ events: EventRow[],
+ *   orders: (Pick<import('@/lib/types').Order, 'event_id' | 'pay_currency' | 'total' | 'platform_fee'
+ *     | 'processing_fee' | 'status'>)[],
+ *   recipients: import('@/lib/types').Recipient[], initialEvent: number | null }} props
+ */
 export default function Payouts({ events, orders, recipients, initialEvent }) {
   const live = events.filter((e) => orders.some((o) => o.event_id === e.id));
   const [eid, setEid] = useState(
@@ -13,7 +20,8 @@ export default function Payouts({ events, orders, recipients, initialEvent }) {
       ? initialEvent
       : (live[0] || events[0])?.id || null,
   );
-  const ev = events.find((e) => e.id === eid);
+  // ev is only read once st is set, and st is set only when there is an event.
+  const ev = /** @type {EventRow} */ (events.find((e) => e.id === eid));
   const R = recipients.filter((r) => r.event_id === eid);
   const st = useMemo(
     () =>
@@ -36,6 +44,8 @@ export default function Payouts({ events, orders, recipients, initialEvent }) {
       </>
     );
   const csv = () => {
+    if (!st) return;
+    /** @type {unknown[][]} */
     const rows = [
       [
         'Recipient',

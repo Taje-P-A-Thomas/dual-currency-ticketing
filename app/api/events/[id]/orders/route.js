@@ -12,7 +12,7 @@ export const GET = handler(db, async ({ user, params, url }) => {
   const sp = url.searchParams;
   return ordersFor(ev.id, {
     q: str(sp.get('q'), 60),
-    page: Number.parseInt(sp.get('page'), 10) || 1,
+    page: Number.parseInt(sp.get('page') ?? '', 10) || 1,
     status: sp.get('status') || '',
   });
 });

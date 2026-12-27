@@ -70,7 +70,9 @@ export const DELETE = handler(db, async ({ user, params }) => {
       ])
     ).rows)
       await c.query('UPDATE tk_tiers SET pool = $1 WHERE id = $2', [
-        JSON.stringify(m.pool.filter((p) => p.tier_id !== cur.id)),
+        JSON.stringify(
+          m.pool.filter((/** @type {import('@/lib/types').PoolEntry} */ p) => p.tier_id !== cur.id),
+        ),
         m.id,
       ]);
   });

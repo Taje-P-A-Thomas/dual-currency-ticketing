@@ -6,6 +6,8 @@ import { PageHead, Card, Kpi, Modal, Empty } from '@pillar/core/ui';
 import { api } from '@pillar/core/fmt';
 import { money, n0, day, STATUS, toLocalInput, fromLocalInput } from './util';
 
+/** @typedef {import('@/lib/types').EventRow} EventRow */
+/** @param {{ events: EventRow[] }} props */
 export default function Events({ events }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -26,6 +28,7 @@ export default function Events({ events }) {
   const past = events.filter((e) => new Date(e.ends_at) < new Date());
   const pIn = past.reduce((a, e) => a + e.checked_in, 0),
     pSold = past.reduce((a, e) => a + e.sold, 0);
+  /** @param {import('react').FormEvent} ev */
   const create = async (ev) => {
     ev.preventDefault();
     setErr('');
@@ -42,7 +45,7 @@ export default function Events({ events }) {
       });
       router.push(`/events/${r.event.id}?tab=tiers`);
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
       setBusy(false);
     }
   };

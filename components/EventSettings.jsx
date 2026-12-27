@@ -7,6 +7,13 @@ import { Card } from '@pillar/core/ui';
 import { api } from '@pillar/core/fmt';
 import { toLocalInput, fromLocalInput } from './util';
 
+/** @typedef {import('@/lib/types').TicketEvent} TicketEvent */
+/** @typedef {import('@/lib/types').Recipient} Recipient */
+/** @typedef {import('react').ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>} FieldChange */
+/**
+ * @param {{ ev: TicketEvent, setEv: (ev: TicketEvent) => void, recipients: Recipient[],
+ *   setRecipients: (rs: Recipient[]) => void }} props
+ */
 export function Settings({ ev, setEv, recipients, setRecipients }) {
   const router = useRouter();
   const [f, setF] = useState({
@@ -16,8 +23,10 @@ export function Settings({ ev, setEv, recipients, setRecipients }) {
   });
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
-  const set = (k, num) => (e) =>
+  /** @param {keyof TicketEvent} k @param {1} [num] read the field as a number */
+  const set = (k, num) => (/** @type {FieldChange} */ e) =>
     setF((s) => ({ ...s, [k]: num ? +e.target.value : e.target.value }));
+  /** @param {import('react').FormEvent} e */
   const save = async (e) => {
     e.preventDefault();
     setErr('');
@@ -31,7 +40,7 @@ export function Settings({ ev, setEv, recipients, setRecipients }) {
       setOk('Saved.');
       router.refresh();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
   const del = async () => {
@@ -42,7 +51,7 @@ export function Settings({ ev, setEv, recipients, setRecipients }) {
       router.push('/');
       router.refresh();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
   const sum = recipients.reduce((a, r) => a + r.pct, 0);
@@ -60,25 +69,27 @@ export function Settings({ ev, setEv, recipients, setRecipients }) {
       });
       setRecipients([...recipients, r.recipient]);
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
+  /** @param {Recipient} r @param {Partial<Recipient>} b */
   const patchR = async (r, b) => {
     setErr('');
     try {
       const x = await api(`/api/recipients/${r.id}`, { method: 'PATCH', body: b });
       setRecipients(recipients.map((y) => (y.id === r.id ? x.recipient : y)));
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
+  /** @param {Recipient} r */
   const delR = async (r) => {
     setErr('');
     try {
       await api(`/api/recipients/${r.id}`, { method: 'DELETE' });
       setRecipients(recipients.filter((y) => y.id !== r.id));
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
   return (
@@ -225,10 +236,15 @@ export function Settings({ ev, setEv, recipients, setRecipients }) {
   );
 }
 
+/**
+ * @param {{ r: Recipient, onSave: (b: Recipient) => unknown, onDelete: () => unknown }} props
+ */
 function RecipientRow({ r, onSave, onDelete }) {
   const [f, setF] = useState(r);
   useEffect(() => setF(r), [r]);
-  const dirty = ['name', 'role', 'pct', 'currency'].some((k) => f[k] !== r[k]);
+  const dirty = /** @type {(keyof Recipient)[]} */ (['name', 'role', 'pct', 'currency']).some(
+    (k) => f[k] !== r[k],
+  );
   return (
     <div className="row recip">
       <input
@@ -256,7 +272,9 @@ function RecipientRow({ r, onSave, onDelete }) {
       />
       <select
         value={f.currency}
-        onChange={(e) => setF({ ...f, currency: e.target.value })}
+        onChange={(e) =>
+          setF({ ...f, currency: /** @type {import('@/lib/types').Cur} */ (e.target.value) })
+        }
         style={{ width: 80 }}
         aria-label="Paid in"
       >

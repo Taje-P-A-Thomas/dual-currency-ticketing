@@ -9,6 +9,7 @@ import { TierEditor } from './TierEditor';
 import { Orders } from './EventOrders';
 import { Settings } from './EventSettings';
 
+/** @param {{ data: import('@/lib/types').EventData, initialTab: string }} props */
 export default function EventDetail({ data, initialTab }) {
   const router = useRouter();
   const [ev, setEv] = useState(data.event);
@@ -41,9 +42,10 @@ export default function EventDetail({ data, initialTab }) {
       });
       setTiers([...tiers, r.tier]);
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
+  /** @param {import('@/lib/types').TicketEvent['status']} status */
   const setStatus = async (status) => {
     setErr('');
     try {
@@ -51,9 +53,10 @@ export default function EventDetail({ data, initialTab }) {
       setEv(r.event);
       router.refresh();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
+  /** @param {number | null} id */
   const tierName = (id) => tiers.find((t) => t.id === id)?.name || 'Deleted tier';
   return (
     <>
@@ -183,7 +186,7 @@ export default function EventDetail({ data, initialTab }) {
                     data.reveals.reduce((a, r) => {
                       (a[r.tier_id] ||= []).push(r);
                       return a;
-                    }, {}),
+                    }, /** @type {Record<number, import('@/lib/types').Reveal[]>} */ ({})),
                   ).map(([mid, rs]) => {
                     const tot = rs.reduce((a, r) => a + r.n, 0);
                     const t = tiers.find((x) => x.id === +mid);

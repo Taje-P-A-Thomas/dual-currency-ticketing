@@ -6,14 +6,27 @@ import { api } from '@pillar/core/fmt';
 import { quote } from '@/lib/money';
 import { money, n0, when, day } from './util';
 
+/** @typedef {import('@/lib/types').Cur} Cur */
+/** @typedef {import('@/lib/types').OrderRow} OrderRow */
+/** One page of orders, as GET /api/events/[id]/orders sends it. */
+/** @typedef {{ total: number, per: number, page: number, orders: OrderRow[] }} OrdersPage */
+/**
+ * A door sale or comp tickets being entered: quantities by tier id.
+ * @typedef {{ source: 'door' | 'comp', name: string, email: string, pay: Cur,
+ *   qty: Record<number, number> }} Sale
+ */
+/**
+ * @param {{ ev: import('@/lib/types').TicketEvent, tiers: import('@/lib/types').TierRow[],
+ *   onChanged: () => unknown }} props
+ */
 export function Orders({ ev, tiers, onChanged }) {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
-  const [d, setD] = useState(null);
+  const [d, setD] = useState(/** @type {OrdersPage | null} */ (null));
   const [err, setErr] = useState('');
-  const [open, setOpen] = useState(null);
-  const [sell, setSell] = useState(null);
+  const [open, setOpen] = useState(/** @type {number | null} */ (null));
+  const [sell, setSell] = useState(/** @type {Sale | null} */ (null));
   const load = async (p = page) => {
     setErr('');
     try {
@@ -23,7 +36,7 @@ export function Orders({ ev, tiers, onChanged }) {
         ),
       );
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
   useEffect(() => {
@@ -33,7 +46,9 @@ export function Orders({ ev, tiers, onChanged }) {
     }, 250);
     return () => clearTimeout(t);
   }, [q, status]); // eslint-disable-line
+  /** @param {number | null} id */
   const tierName = (id) => tiers.find((t) => t.id === id)?.name || 'Deleted tier';
+  /** @param {OrderRow} o */
   const refund = async (o) => {
     if (
       !confirm(
@@ -47,11 +62,13 @@ export function Orders({ ev, tiers, onChanged }) {
       load();
       onChanged();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
+  /** @param {import('react').FormEvent} e */
   const issue = async (e) => {
     e.preventDefault();
+    if (!sell) return; // the form only shows while a sale is being entered
     setErr('');
     try {
       await api(`/api/events/${ev.id}/orders`, {
@@ -69,7 +86,7 @@ export function Orders({ ev, tiers, onChanged }) {
       load(1);
       onChanged();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
   const sq = sell
@@ -82,7 +99,7 @@ export function Orders({ ev, tiers, onChanged }) {
             qty: sell.qty[t.id],
           })),
         sell.pay,
-        { ...ev, fee_mode: 'absorb' },
+        { ...ev, fee_mode: /** @type {'absorb'} */ ('absorb') },
       )
     : null;
   const pages = d ? Math.max(1, Math.ceil(d.total / d.per)) : 1;
@@ -313,19 +330,22 @@ export function Orders({ ev, tiers, onChanged }) {
               <div className="row">
                 <span className="f">Paid in</span>
                 <div className="seg">
-                  {['JMD', 'USD'].map((c) => (
-                    <button
-                      type="button"
-                      key={c}
-                      className={sell.pay === c ? 'on' : ''}
-                      onClick={() => setSell({ ...sell, pay: c })}
-                    >
-                      {c}
-                    </button>
-                  ))}
+                  {
+                    /** @type {Cur[]} */ (['JMD', 'USD']).map((c) => (
+                      <button
+                        type="button"
+                        key={c}
+                        className={sell.pay === c ? 'on' : ''}
+                        onClick={() => setSell({ ...sell, pay: c })}
+                      >
+                        {c}
+                      </button>
+                    ))
+                  }
                 </div>
                 <span className="sp" />
-                <b>{money(sq.total, sell.pay)}</b>
+                {/* sq is set whenever a sale is being entered */}
+                <b>{money(/** @type {import('@/lib/types').Quote} */ (sq).total, sell.pay)}</b>
               </div>
             )}
             <p className="note">

@@ -1,4 +1,5 @@
 import { APP } from '@/lib/app';
+/** @param {{ color?: string, children: import('react').ReactNode }} props */
 export default function PublicShell({ color, children }) {
   return (
     <div className="pub" style={color ? { '--brand': color } : undefined}>

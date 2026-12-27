@@ -2,6 +2,7 @@ import { requireUser } from '@pillar/core/auth';
 import { db, listEvents, nums } from '@/lib/db';
 import Payouts from '@/components/Payouts';
 export const dynamic = 'force-dynamic';
+/** @param {Pick<import('@pillar/core/meta').PageProps, 'searchParams'>} props */
 export default async function Page({ searchParams }) {
   const user = await requireUser(db);
   const sp = await searchParams;

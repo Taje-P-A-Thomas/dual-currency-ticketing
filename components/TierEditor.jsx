@@ -6,22 +6,46 @@ import { api } from '@pillar/core/fmt';
 import { odds, conv } from '@/lib/money';
 import { money, n0 } from './util';
 
+/** @typedef {import('@/lib/types').TierRow} TierRow */
+/**
+ * @param {{ t: TierRow, tiers: TierRow[], onSaved: (t: TierRow) => void,
+ *   onDeleted: (id: number) => void }} props
+ */
 export function TierEditor({ t, tiers, onSaved, onDeleted }) {
   const [f, setF] = useState(t);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => setF(t), [t]);
-  const set = (k, num) => (e) =>
-    setF((s) => ({
-      ...s,
-      [k]: e.target.type === 'checkbox' ? e.target.checked : num ? +e.target.value : e.target.value,
-    }));
+  /** @param {keyof TierRow} k @param {1} [num] read the field as a number */
+  const set =
+    (k, num) =>
+    (
+      /** @type {import('react').ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>} */ e,
+    ) =>
+      setF((s) => ({
+        ...s,
+        [k]:
+          e.target.type === 'checkbox'
+            ? /** @type {HTMLInputElement} */ (e.target).checked
+            : num
+              ? +e.target.value
+              : e.target.value,
+      }));
   const dirty =
-    ['name', 'kind', 'currency', 'price', 'quantity', 'max_per_order', 'perks', 'hidden'].some(
-      (k) => f[k] !== t[k],
-    ) || JSON.stringify(f.pool) !== JSON.stringify(t.pool);
+    /** @type {(keyof TierRow)[]} */ ([
+      'name',
+      'kind',
+      'currency',
+      'price',
+      'quantity',
+      'max_per_order',
+      'perks',
+      'hidden',
+    ]).some((k) => f[k] !== t[k]) || JSON.stringify(f.pool) !== JSON.stringify(t.pool);
   const others = tiers.filter((x) => x.id !== t.id && x.kind !== 'mystery');
+  /** @param {number} id */
   const w = (id) => f.pool.find((p) => p.tier_id === id)?.weight || 0;
+  /** @param {number} id @param {number} v */
   const setW = (id, v) =>
     setF((s) => ({
       ...s,
@@ -36,7 +60,7 @@ export function TierEditor({ t, tiers, onSaved, onDeleted }) {
     try {
       onSaved((await api(`/api/tiers/${t.id}`, { method: 'PATCH', body: f })).tier);
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
     setBusy(false);
   };
@@ -47,7 +71,7 @@ export function TierEditor({ t, tiers, onSaved, onDeleted }) {
       await api(`/api/tiers/${t.id}`, { method: 'DELETE' });
       onDeleted(t.id);
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
   const locked = t.sold > 0;
@@ -155,25 +179,24 @@ export function TierEditor({ t, tiers, onSaved, onDeleted }) {
           </span>
           {others.length ? (
             <div className="grid g3" style={{ marginTop: 8 }}>
-              {others.map((o) => (
-                <div key={o.id} className="stack">
-                  <label className="f">
-                    {o.name}{' '}
-                    <span className="note">
-                      {odds(f.pool).find((p) => p.tier_id === o.id)
-                        ? `${(odds(f.pool).find((p) => p.tier_id === o.id).p * 100).toFixed(0)}%`
-                        : '0%'}
-                    </span>
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={1000}
-                    value={w(o.id)}
-                    onChange={(e) => setW(o.id, +e.target.value)}
-                  />
-                </div>
-              ))}
+              {others.map((o) => {
+                const hit = odds(f.pool).find((p) => p.tier_id === o.id);
+                return (
+                  <div key={o.id} className="stack">
+                    <label className="f">
+                      {o.name}{' '}
+                      <span className="note">{hit ? `${(hit.p * 100).toFixed(0)}%` : '0%'}</span>
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={1000}
+                      value={w(o.id)}
+                      onChange={(e) => setW(o.id, +e.target.value)}
+                    />
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <p className="note">Add a standard or VIP tier first.</p>

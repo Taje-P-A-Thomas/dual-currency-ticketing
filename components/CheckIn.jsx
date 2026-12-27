@@ -5,6 +5,26 @@ import { PageHead, Card, Kpi, Chart, Empty } from '@pillar/core/ui';
 import { api } from '@pillar/core/fmt';
 import { n0, when } from './util';
 
+/** @typedef {'ok' | 'duplicate' | 'void' | 'unknown' | 'wrong_event' | 'undone'} ScanResult */
+/**
+ * What POST /api/checkin sends back for one scan.
+ * @typedef {{ result: ScanResult, message: string, code: string,
+ *   ticket: { id: number, tier: string | null, revealed: string | null, holder: string,
+ *     buyer: string } | null, inside: number, valid: number }} CheckResult
+ */
+/**
+ * An event's gate figures, as GET /api/events/[id]/scans sends them.
+ * @typedef {{ scans: { id: number, code: string, result: ScanResult, at: string, tier: string | null,
+ *   holder: string | null }[], byTier: { id: number, name: string, valid: number, inside: number }[],
+ *   hourly: { h: string, n: number }[], totals: { ok: number, problems: number } }} ScanStats
+ */
+/** The browser's built-in QR reader (Chrome on Android); TypeScript has no types for it yet. */
+/**
+ * @typedef {{ detect: (src: HTMLVideoElement) => Promise<{ rawValue: string }[]> }} QrReader
+ * @typedef {{ BarcodeDetector: new (opts: { formats: string[] }) => QrReader }} QrWindow
+ */
+
+/** @type {Record<ScanResult, string>} */
 const LABEL = {
   ok: 'Admit',
   duplicate: 'Already in',
@@ -13,6 +33,7 @@ const LABEL = {
   wrong_event: 'Wrong event',
   undone: 'Check-in undone',
 };
+/** @type {Record<ScanResult, string>} */
 const TONE = {
   ok: 'ok',
   duplicate: 'warn',
@@ -22,6 +43,9 @@ const TONE = {
   undone: '',
 };
 
+/**
+ * @param {{ events: import('@/lib/types').EventRow[], initialEvent: number | null }} props
+ */
 export default function CheckIn({ events, initialEvent }) {
   const live = events.filter((e) => e.status !== 'draft');
   const [eid, setEid] = useState(
@@ -30,23 +54,23 @@ export default function CheckIn({ events, initialEvent }) {
       : (live.find((e) => e.status === 'on_sale') || live[0])?.id || null,
   );
   const [code, setCode] = useState('');
-  const [last, setLast] = useState(null);
+  const [last, setLast] = useState(/** @type {CheckResult | null} */ (null));
   const [err, setErr] = useState('');
-  const [s, setS] = useState(null);
+  const [s, setS] = useState(/** @type {ScanStats | null} */ (null));
   const [busy, setBusy] = useState(false);
   const [cam, setCam] = useState(false);
   const [camErr, setCamErr] = useState('');
   const [canCam, setCanCam] = useState(false);
-  const input = useRef(null);
-  const video = useRef(null);
-  const stream = useRef(null);
+  const input = useRef(/** @type {HTMLInputElement | null} */ (null));
+  const video = useRef(/** @type {HTMLVideoElement | null} */ (null));
+  const stream = useRef(/** @type {MediaStream | null} */ (null));
   const lastScan = useRef({ v: '', t: 0 });
   const load = useCallback(async () => {
     if (!eid) return;
     try {
       setS(await api(`/api/events/${eid}/scans`));
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   }, [eid]);
   useEffect(() => {
@@ -61,12 +85,13 @@ export default function CheckIn({ events, initialEvent }) {
   }, []);
 
   const check = useCallback(
-    async (raw) => {
+    async (/** @type {unknown} */ raw) => {
       const v = String(raw || '').trim();
       if (!v || !eid) return;
       setBusy(true);
       setErr('');
       try {
+        /** @type {CheckResult} */
         const r = await api('/api/checkin', { body: { event_id: eid, code: v } });
         setLast(r);
         setCode('');
@@ -75,7 +100,7 @@ export default function CheckIn({ events, initialEvent }) {
           navigator.vibrate?.(r.result === 'ok' ? 60 : [60, 60, 60]);
         } catch {}
       } catch (x) {
-        setErr(x.message);
+        setErr(/** @type {Error} */ (x).message);
       }
       setBusy(false);
       input.current?.focus();
@@ -86,19 +111,22 @@ export default function CheckIn({ events, initialEvent }) {
   useEffect(() => {
     if (!cam) return undefined;
     let stop = false;
-    let det;
     (async () => {
       try {
-        det = new /** @type {any} */ (window).BarcodeDetector({ formats: ['qr_code'] });
+        const det = new /** @type {QrWindow} */ (/** @type {unknown} */ (window)).BarcodeDetector({
+          formats: ['qr_code'],
+        });
         stream.current = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: 'environment' },
         });
-        video.current.srcObject = stream.current;
-        await video.current.play();
+        // The video element is on the page whenever the camera is on.
+        const el = /** @type {HTMLVideoElement} */ (video.current);
+        el.srcObject = stream.current;
+        await el.play();
         const tick = async () => {
           if (stop) return;
           try {
-            const f = await det.detect(video.current);
+            const f = await det.detect(/** @type {HTMLVideoElement} */ (video.current));
             const v = f[0]?.rawValue;
             const now = Date.now();
             if (v && !(v === lastScan.current.v && now - lastScan.current.t < 3000)) {
@@ -111,7 +139,7 @@ export default function CheckIn({ events, initialEvent }) {
         tick();
       } catch (x) {
         setCamErr(
-          x.name === 'NotAllowedError'
+          /** @type {Error} */ (x).name === 'NotAllowedError'
             ? 'Camera access was blocked. Allow it in the browser, or type codes instead.'
             : 'The camera could not start on this device. Type codes instead.',
         );
@@ -136,7 +164,7 @@ export default function CheckIn({ events, initialEvent }) {
       setLast({ ...last, result: 'undone', message: 'The ticket can be scanned again.' });
       load();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
 
@@ -279,7 +307,7 @@ export default function CheckIn({ events, initialEvent }) {
               ))}
             </Card>
           )}
-          {s?.hourly.length > 0 && (
+          {s && s.hourly.length > 0 && (
             <Card title="Arrivals by hour">
               <Chart
                 kind="bar"

@@ -32,6 +32,7 @@ test('quote can absorb fees and price a US$ cart in J$', () => {
 });
 
 test('statement nets refunds and fees, then splits the payout', () => {
+  /** @type {Pick<import('../lib/types.js').Order, 'pay_currency' | 'total' | 'platform_fee' | 'processing_fee' | 'status'>[]} */
   const orders = [
     { pay_currency: 'JMD', total: 10000, platform_fee: 600, processing_fee: 350, status: 'paid' },
     {
@@ -60,6 +61,7 @@ test('statement nets refunds and fees, then splits the payout', () => {
 });
 
 test('statement converts at the bank spread when a recipient wants the other currency', () => {
+  /** @type {Pick<import('../lib/types.js').Order, 'pay_currency' | 'total' | 'platform_fee' | 'processing_fee' | 'status'>[]} */
   const orders = [
     { pay_currency: 'JMD', total: 15700, platform_fee: 0, processing_fee: 0, status: 'paid' },
   ];

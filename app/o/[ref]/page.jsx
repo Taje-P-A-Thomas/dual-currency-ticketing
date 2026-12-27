@@ -6,6 +6,7 @@ import PublicShell from '@/components/PublicShell';
 import { F, noSept } from '@pillar/core/fmt';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Your tickets', robots: { index: false } };
+/** @param {string} d */
 const when = (d) =>
   noSept(
     new Date(d).toLocaleString('en-JM', {
@@ -18,6 +19,7 @@ const when = (d) =>
       timeZone: 'America/Jamaica',
     }),
   );
+/** @param {Pick<import('@pillar/core/meta').PageProps, 'params'>} props */
 export default async function Page({ params }) {
   const { ref } = await params;
   if (!/^[A-Z0-9]{12}$/.test(ref)) notFound();

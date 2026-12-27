@@ -4,6 +4,8 @@ import { F } from '@pillar/core/fmt';
 import { quote, conv, odds, round2 } from '@/lib/money';
 import PayPalPay, { PAYPAL_ON } from './PayPalPay';
 
+/** @typedef {import('@/lib/types').Cur} Cur */
+/** @param {string} d */
 const when = (d) =>
   new Date(d).toLocaleString('en-JM', {
     weekday: 'long',
@@ -14,11 +16,27 @@ const when = (d) =>
     minute: '2-digit',
     timeZone: 'America/Jamaica',
   });
+/** @param {number} v @param {Cur} c */
 const money = (v, c) => F.m(v, c, c === 'USD' ? 2 : 0);
 
+/**
+ * The event as its public page shows it (no owner-only fields).
+ * @typedef {Pick<import('@/lib/types').TicketEvent, 'slug' | 'name' | 'venue' | 'city' | 'description'
+ *   | 'starts_at' | 'ends_at' | 'status' | 'color' | 'fx' | 'platform_fee_pct'
+ *   | 'platform_fee_fixed_jmd' | 'processing_pct' | 'fee_mode'>} PublicEvent
+ */
+/** A prize a mystery ticket can turn out to be, with the prize tier's name. */
+/** @typedef {import('@/lib/types').PoolEntry & { name: string }} PublicPrize */
+/**
+ * A tier as the public page shows it, with how many tickets are left.
+ * @typedef {Pick<import('@/lib/types').Tier, 'id' | 'name' | 'kind' | 'currency' | 'price'
+ *   | 'max_per_order' | 'perks'> & { left: number, pool: PublicPrize[] }} PublicTier
+ */
+
+/** @param {{ event: PublicEvent, tiers: PublicTier[], open: boolean }} props */
 export default function Checkout({ event: e, tiers, open }) {
-  const [qty, setQty] = useState({});
-  const [pay, setPay] = useState('JMD');
+  const [qty, setQty] = useState(/** @type {Record<number, number>} */ ({}));
+  const [pay, setPay] = useState(/** @type {Cur} */ ('JMD'));
   const [buyer, setBuyer] = useState({ name: '', email: '' });
   const [ok, setOk] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -33,10 +51,12 @@ export default function Checkout({ event: e, tiers, open }) {
       ),
     [lines, pay, e],
   );
+  /** @param {PublicTier} t @param {number} v */
   const setQ = (t, v) =>
     setQty((s) => ({ ...s, [t.id]: Math.max(0, Math.min(v, t.max_per_order, t.left)) }));
   // PayPal charges in US dollars: a JMD cart is converted at the event's own rate.
   const usd = q.n ? round2(pay === 'USD' ? q.total : conv(q.total, 'JMD', 'USD', e.fx)) : 0;
+  /** @param {Record<string, unknown>} extra @returns {Promise<{ ref: string }>} */
   const order = (extra) =>
     fetch('/api/public/checkout', {
       method: 'POST',
@@ -54,6 +74,7 @@ export default function Checkout({ event: e, tiers, open }) {
       if (!r.ok) throw new Error(j.error || 'Checkout failed.');
       return j;
     });
+  /** @param {import('react').FormEvent} ev */
   const buy = async (ev) => {
     ev.preventDefault();
     setErr('');
@@ -62,7 +83,7 @@ export default function Checkout({ event: e, tiers, open }) {
       const j = await order({ demo_payment: ok });
       location.href = `/o/${j.ref}`;
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
       setBusy(false);
     }
   };
@@ -74,6 +95,7 @@ export default function Checkout({ event: e, tiers, open }) {
         : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyer.email.trim())
           ? 'Enter a valid email for the tickets first.'
           : '';
+  /** @param {import('./PayPalPay').PayPalCapture} d */
   const paidWithPayPal = async (d) => {
     const cap = d?.purchase_units?.[0]?.payments?.captures?.[0];
     if (d?.status !== 'COMPLETED' || !d.id) {
@@ -91,7 +113,7 @@ export default function Checkout({ event: e, tiers, open }) {
       location.href = `/o/${j.ref}`;
     } catch (x) {
       setErr(
-        `PayPal took the test payment (${d.id}) but the order failed: ${x.message} No real money moved; refund it in the PayPal sandbox if needed.`,
+        `PayPal took the test payment (${d.id}) but the order failed: ${/** @type {Error} */ (x).message} No real money moved; refund it in the PayPal sandbox if needed.`,
       );
       setBusy(false);
     }
@@ -126,16 +148,18 @@ export default function Checkout({ event: e, tiers, open }) {
               <span className="sp" />
               <span className="note">Pay in</span>
               <div className="seg">
-                {['JMD', 'USD'].map((c) => (
-                  <button
-                    type="button"
-                    key={c}
-                    className={pay === c ? 'on' : ''}
-                    onClick={() => setPay(c)}
-                  >
-                    {c}
-                  </button>
-                ))}
+                {
+                  /** @type {Cur[]} */ (['JMD', 'USD']).map((c) => (
+                    <button
+                      type="button"
+                      key={c}
+                      className={pay === c ? 'on' : ''}
+                      onClick={() => setPay(c)}
+                    >
+                      {c}
+                    </button>
+                  ))
+                }
               </div>
             </div>
             {tiers.map((t) => (
