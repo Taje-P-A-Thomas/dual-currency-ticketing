@@ -1,6 +1,6 @@
 'use client';
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { quote, conv, odds, round2 } from '@/lib/money';
+import { quote, conv, odds, paypalUsd } from '@/lib/money';
 import {
   approx,
   fmtMoney,
@@ -74,8 +74,9 @@ export default function Checkout({ event: e, tiers, open, lang }) {
   /** @param {PublicTier} t @param {number} v */
   const setQ = (t, v) =>
     setQty((s) => ({ ...s, [t.id]: Math.max(0, Math.min(v, t.max_per_order, t.left)) }));
-  // PayPal charges in US dollars: a JMD cart is converted at the event's own rate.
-  const usd = q.n ? round2(pay === 'USD' ? q.total : conv(q.total, 'JMD', 'USD', e.fx)) : 0;
+  // PayPal charges in US dollars: a JMD cart is converted at the event's own rate, and a CAD, EUR or
+  // GBP view is charged in US$ already. The server works out the same figure with the same helper.
+  const usd = q.n ? paypalUsd(q.total, pay, e.fx) : 0;
   /** @param {Record<string, unknown>} extra @returns {Promise<{ ref: string }>} */
   const order = (extra) =>
     fetch('/api/public/checkout', {
@@ -87,6 +88,7 @@ export default function Checkout({ event: e, tiers, open, lang }) {
         pay_currency: pay,
         buyer_name: buyer.name,
         buyer_email: buyer.email,
+        lang,
         ...extra,
       }),
     }).then(async (r) => {
@@ -117,7 +119,6 @@ export default function Checkout({ event: e, tiers, open, lang }) {
           : '';
   /** @param {import('./PayPalPay').PayPalCapture} p */
   const paidWithPayPal = async (p) => {
-    const cap = p?.purchase_units?.[0]?.payments?.captures?.[0];
     if (p?.status !== 'COMPLETED' || !p.id) {
       setErr(d.paypalIncomplete);
       return;
@@ -125,11 +126,8 @@ export default function Checkout({ event: e, tiers, open, lang }) {
     setBusy(true);
     setErr('');
     try {
-      const j = await order({
-        payment: 'paypal',
-        paypal_order_id: p.id,
-        paypal_amount_usd: cap?.amount?.value ?? usd,
-      });
+      // The server asks PayPal about this order itself before issuing tickets.
+      const j = await order({ payment: 'paypal', paypal_order_id: p.id });
       location.href = `/o/${j.ref}`;
     } catch (x) {
       setErr(d.paypalOrderFailed(p.id, /** @type {Error} */ (x).message));
@@ -307,14 +305,14 @@ export default function Checkout({ event: e, tiers, open, lang }) {
             />
             {PAYPAL_ON ? (
               <div className="paypal-pay">
-                <b>{d.payPaypal}</b>
+                <b>{d.payPaypal}</b> <span className="tag warn">{d.testOnly}</span>
                 <div className="note">
                   {d.sandbox}
                   {pay === 'JMD' && q.n > 0
                     ? d.paypalUsd(money(usd, 'USD'), money(q.total, 'JMD'), String(e.fx))
                     : ''}
                 </div>
-                {q.n > 0 ? (
+                {q.n > 0 && usd > 0 ? (
                   <PayPalPay
                     getOrder={() => ({
                       value: usd.toFixed(2),
@@ -326,7 +324,7 @@ export default function Checkout({ event: e, tiers, open, lang }) {
                     lang={lang}
                   />
                 ) : (
-                  <p className="note">{d.chooseToPay}</p>
+                  <p className="note">{q.n > 0 ? d.freeOrder : d.chooseToPay}</p>
                 )}
               </div>
             ) : (

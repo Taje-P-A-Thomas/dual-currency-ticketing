@@ -1,6 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { quote, statement, drawFrom, odds, conv, round2, DEFAULT_SETTINGS } from '../lib/money.js';
+import {
+  quote,
+  statement,
+  drawFrom,
+  odds,
+  conv,
+  round2,
+  paypalUsd,
+  chargeCurrency,
+  DEFAULT_SETTINGS,
+} from '../lib/money.js';
+import { VIEW_CURS, payCurrency } from '../lib/i18n.js';
 import { normCode, slugify, ticketCode, orderRef } from '../lib/codes.js';
 
 const s = DEFAULT_SETTINGS; // J$157 to US$1, 5% + J$100 platform fee, 3.5% processing
@@ -91,4 +102,42 @@ test('ticket codes and slugs', () => {
   assert.equal(normCode('tk abcd efghj'), 'TK-ABCD-EFGHJ');
   assert.equal(slugify('Reggae Sumfest 2027!'), 'reggae-sumfest-2027');
   assert.equal(slugify('***'), 'event');
+});
+
+test('PayPal is charged in US$: J$ totals convert at the event rate, US$ totals stay as they are', () => {
+  assert.equal(paypalUsd(4275, 'JMD', 157), 27.23); // 4275 / 157 = 27.229...
+  assert.equal(paypalUsd(27.23, 'USD', 157), 27.23);
+  assert.equal(paypalUsd(1000, 'JMD', 150), 6.67);
+  const q = quote([{ price: 2000, currency: 'JMD', qty: 2 }], 'JMD', s);
+  assert.equal(paypalUsd(q.total, 'JMD', s.fx), round2(q.total / s.fx));
+});
+
+test('the browser asks PayPal for the same US$ amount the server checks, in every view currency', () => {
+  /** @type {import('../lib/types.js').Line[][]} */
+  const carts = [
+    [{ price: 2000, currency: 'JMD', qty: 2 }],
+    [{ price: 35, currency: 'USD', qty: 3 }],
+    [
+      { price: 4500, currency: 'JMD', qty: 1 },
+      { price: 19.99, currency: 'USD', qty: 2 },
+    ],
+    [{ price: 1, currency: 'JMD', qty: 7 }],
+  ];
+  for (const fx of [157, 150, 161.37])
+    for (const lines of carts)
+      for (const view of VIEW_CURS) {
+        const ev = { ...s, fx };
+        // Browser (components/Checkout.jsx): charge currency from the view, then the PayPal amount.
+        const pay = payCurrency(view);
+        const browser = paypalUsd(quote(lines, pay, ev).total, pay, fx);
+        // Server (lib/orders.js): the form's pay_currency as sent, then the same helpers.
+        const sent = JSON.parse(JSON.stringify({ pay_currency: pay })).pay_currency;
+        const sp = chargeCurrency(sent);
+        const server = paypalUsd(quote(lines, sp, ev).total, sp, fx);
+        assert.equal(sp, pay, view);
+        assert.equal(browser.toFixed(2), server.toFixed(2), `${view} at ${fx}`);
+        assert.ok(server > 0);
+      }
+  assert.equal(chargeCurrency('CAD'), 'JMD'); // anything but US$ is charged as J$, as before
+  assert.equal(chargeCurrency(undefined), 'JMD');
 });

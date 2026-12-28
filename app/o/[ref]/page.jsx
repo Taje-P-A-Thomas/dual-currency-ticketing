@@ -24,6 +24,8 @@ export default async function Page({ params }) {
   const when = (x) => fmtWhen(x, lang);
   /** @param {number} v */
   const m = (v) => fmtMoney(v, cur, lang);
+  // What PayPal charged, in US$, as " (US$27.23)" (or nothing for older orders without it).
+  const paidUsd = o.payment_usd != null ? ` (${fmtMoney(o.payment_usd, 'USD', lang)})` : '';
   return (
     <PublicShell color={o.color} lang={lang}>
       <div className="card pub-card">
@@ -53,14 +55,16 @@ export default async function Page({ params }) {
             {d.totalPaid(o.payment_method === 'paypal_sandbox')}: <b>{m(o.total)}</b>
           </span>
         </div>
-        {o.payment_method === 'paypal_sandbox' && (
-          <p className="note">
-            {d.paidPaypal(
-              o.payment_usd != null ? ` (${fmtMoney(o.payment_usd, 'USD', lang)})` : '',
-              String(o.payment_ref),
-            )}
-          </p>
-        )}
+        {o.payment_method === 'paypal_sandbox' &&
+          (o.payment_status === 'unverified' ? (
+            <div className="callout" style={{ marginTop: 12 }}>
+              {d.paypalUnverified(String(o.payment_ref), paidUsd)}
+            </div>
+          ) : (
+            <p className="note">
+              {d.paidPaypal(paidUsd, String(o.payment_ref), o.payment_status === 'verified')}
+            </p>
+          ))}
         {o.status === 'refunded' && (
           <div className="callout" style={{ marginTop: 12 }}>
             {d.refundedNote}

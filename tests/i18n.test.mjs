@@ -56,3 +56,18 @@ test('event times are on the venue clock, and on the visitor clock when it diffe
   assert.equal(localWhen(at, 'en', 'America/Jamaica'), null);
   assert.match(String(localWhen(at, 'en', 'Europe/London')), /Sat.*6 Mar.*1:00/);
 });
+
+test('the PayPal checkout says it is a sandbox test with no real money, in every language', () => {
+  for (const l of LANGS) {
+    const d = DICT[l];
+    assert.match(d.testOnly, /PayPal/, l);
+    assert.match(d.sandbox, /sandbox/i, l);
+    assert.match(d.paidPaypal(' (US$1.00)', 'ABC123', true), /ABC123/, l);
+    assert.notEqual(d.paidPaypal('', 'X', true), d.paidPaypal('', 'X', false), l);
+    assert.match(d.paypalUnverified('ABC123', ''), /ABC123/, l);
+  }
+  assert.equal(DICT.en.testOnly, 'Test only · PayPal sandbox');
+  assert.match(DICT.en.sandbox, /no real money/);
+  assert.match(DICT.es.sandbox, /sin dinero real/);
+  assert.match(DICT.fr.sandbox, /sans argent réel/);
+});

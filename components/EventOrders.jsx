@@ -4,7 +4,11 @@ import { useEffect, useState } from 'react';
 import { Card, Modal, Empty } from '@pillar/core/ui';
 import { api } from '@pillar/core/fmt';
 import { quote } from '@/lib/money';
+import { t } from '@/lib/i18n';
 import { money, n0, when, day } from './util';
+
+// The organiser's dashboard stays in English; its PayPal wording lives with the other PayPal text.
+const dash = t('en');
 
 /** @typedef {import('@/lib/types').Cur} Cur */
 /** @typedef {import('@/lib/types').OrderRow} OrderRow */
@@ -194,9 +198,18 @@ export function Orders({ ev, tiers, onChanged }) {
                         {o.source === 'online' ? 'Online' : o.source === 'door' ? 'Door' : 'Comp'}
                       </td>
                       <td>
-                        <span className={`tag ${o.status === 'paid' ? 'ok' : 'bad'}`}>
-                          {o.status === 'paid' ? 'Paid' : 'Refunded'}
-                        </span>
+                        {o.status === 'paid' && o.payment_status === 'unverified' ? (
+                          <span
+                            className="tag warn"
+                            title={dash.notVerifiedTitle(String(o.payment_ref))}
+                          >
+                            {dash.notVerifiedTag}
+                          </span>
+                        ) : (
+                          <span className={`tag ${o.status === 'paid' ? 'ok' : 'bad'}`}>
+                            {o.status === 'paid' ? 'Paid' : 'Refunded'}
+                          </span>
+                        )}
                       </td>
                       <td className="btns" onClick={(e) => e.stopPropagation()}>
                         <a
