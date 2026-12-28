@@ -27,7 +27,7 @@ Build events with standard, VIP and mystery tiers, share a public checkout, issu
 
 ## Who it's for
 
-Event promoters and venues. Checkout is a simulation and no money moves.
+Event promoters and venues. Buyers pay with PayPal’s test sandbox or place a demo order, so no real money moves.
 
 ## How it works
 

@@ -10,7 +10,9 @@ export default function PublicShell({ color, lang, children }) {
         <span>
           {APP.icon} {d.shop}
         </span>
-        <span className="note">{d.shopNote}</span>
+        <span className="note">
+          {process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID ? d.shopNoteP : d.shopNote}
+        </span>
         <LangSwitch lang={lang} />
       </header>
       <main className="pub-main">{children}</main>
