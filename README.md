@@ -8,7 +8,16 @@ Sell tickets in JMD and US dollars, scan QR passes at the gate and pay partners 
 **Portfolio pillar:** Ventures & Strategy  
 **More of my work:** [all projects](https://github.com/Taje-P-A-Thomas?tab=repositories)
 
-![Screenshot of the events screen](docs/screenshot.jpg)
+## Screenshots
+
+![Events: tickets sold, sales in JMD and USD, and turn-up at past events](docs/screenshots/events.jpg)
+_Events: tickets sold, sales in JMD and USD, and turn-up at past events._
+
+![Public ticket shop: tiers, prices in five currencies and the PayPal sandbox or demo checkout](docs/screenshots/ticket-shop.jpg)
+_Public ticket shop: tiers, prices in five currencies and the PayPal sandbox or demo checkout._
+
+![Owner view (read-only in the demo): accounts, data health and records by table](docs/screenshots/owner-view.jpg)
+_Owner view (read-only in the demo): accounts, data health and records by table._
 
 ## The problem
 
