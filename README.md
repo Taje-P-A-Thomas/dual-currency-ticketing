@@ -4,6 +4,8 @@
 
 Sell tickets in JMD and US dollars, scan QR passes at the gate and pay partners out in the currency they want.
 
+Designed and Developed by Tajé Pierre André Thomas.
+
 **Live demo:** https://dual-currency-ticketing.vercel.app  
 **Portfolio pillar:** Ventures & Strategy  
 **More of my work:** [all projects](https://github.com/Taje-P-A-Thomas?tab=repositories)
